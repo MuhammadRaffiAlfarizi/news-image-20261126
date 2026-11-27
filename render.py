@@ -36,6 +36,25 @@ STATUS_COLORS = {
 }
 
 # (number, region, topic, place, headline, deck, source, status, pictogram, lat, lon, pin dx, pin dy, mini-map, big number)
+# WHY IT MATTERS: one line under each hero deck (added 27 Nov revision, from 25 Nov top-10 analysis).
+# Facts are already in the decks; these lines only state the consequence.
+WHY = {
+    1: "Kyiv's funding waits.",
+    2: "The war reaches Saudi cities.",
+    3: "Tariff fears are easing.",
+}
+
+# Status code per ALSO item (C/O/R/CL, keyed to the HOW SURE legend).
+# Conservative: R default; O for formal on-record announcements; C only for
+# concrete verifiable outcomes (match results, a birth). No CL assigned.
+ALSO_STATUS = [
+    "O", "R", "R", "R", "C", "R", "R", "R", "O", "R", "C",
+    "R", "R", "R", "R", "O", "R", "R", "R", "C", "O", "C",
+]
+
+# ALSO status code -> status name (for the HOW SURE colour)
+CODE_STATUS = {"C": "CONFIRMED", "O": "OFFICIAL", "R": "REPORTED", "CL": "CLAIM"}
+
 PANELS = [
     (1, "EUROPE", "POLITICS", "BRUSSELS, BELGIUM",
      "EU leaders fail to agree on budget and Ukraine loan",
@@ -52,7 +71,7 @@ PANELS = [
     (4, "WORLD", "TRADE", "BEIJING, CHINA",
      "China, EU and others push back on US tariffs",
      "China, the EU and Japan push back on the move.",
-     "EuropeSays - Bloomberg", "CONFIRMED", "", 39.9, 116.4, 0, 0, "", ""),
+     "EuropeSays - Bloomberg", "CONFIRMED", "", 39.9, 116.4, -2, 0, "", ""),
     (5, "AMERICAS", "WEATHER", "EAST COAST, US",
      "Thanksgiving nor'easter lashes the East Coast",
      "Flights delayed by the thousand; 400+ cancelled.",
@@ -68,15 +87,15 @@ PANELS = [
     (8, "EAST ASIA", "SOCIETY", "HONG KONG, CHINA",
      "Hong Kong marks fire anniversary",
      "168 remembered a year on; mourners lay flowers.",
-     "BBC - SCMP", "CONFIRMED", "", 22.3, 114.2, 0, 0, "", "168"),
+     "BBC - SCMP", "CONFIRMED", "", 22.3, 114.2, 0, 4, "", "168"),
     (9, "OCEANIA", "DISASTER", "FLINDERS IS., AUS",
      "Fire destroys six Flinders homes",
      "Bushfire with 10m flames destroys at least six homes.",
-     "Guardian", "REPORTED", "", -40.0, 148.0, 0, 0, "", "6 HOMES"),
+     "Guardian", "REPORTED", "", -40.0, 148.0, -6, -4, "", "6 HOMES"),
     (10, "AFRICA", "POLITICS", "BISSAU, GUINEA-BISSAU",
      "Guinea-Bissau junta postpones elections",
      "Junta delays the vote by two years after its coup.",
-     "AP - Reuters", "CONFIRMED", "", 9.5, -15.6, 0, 0, "", ""),
+     "AP - Reuters", "CONFIRMED", "", 9.5, -15.6, 5, 0, "", ""),
     (11, "MIDDLE EAST", "CONFLICT", "DEIR AL-BALAH, GAZA",
      "Israeli strikes kill at least nine in Gaza",
      "Deputy minister among the dead in Deir al-Balah.",
@@ -134,7 +153,7 @@ ALSO_REGIONS = [
 # (big number, caption)
 NUMBERS = [
     ("24/27", "EU states backing the \u20ac45bn Ukraine loan"),
-    ("800,000+", "US customers without power in the storm"),
+    ("800,000+", "US customers without power"),
     ("20%", "top US tariff rate proposed, for China and Vietnam"),
     ("2028", "Guinea-Bissau delays elections to November 2028"),
     ("1", "Nepali worker killed in Jizan refinery strike"),
@@ -1008,7 +1027,7 @@ def draw_status_pill(d, text, x, y):
 def draw_panel(p, x, y, w, h, large):
     img = Image.new("RGB", (w, h), PANEL_BG)
     d = ImageDraw.Draw(img)
-    band_h = 96 if large else 54
+    band_h = 92 if large else 54
     d.rectangle([0, 0, w, band_h], fill=NAVY)
     # hero panels get a schematic mini-map; small panels get a drawn
     # mini-scene of the story's event. The status pill sits top-right
@@ -1040,16 +1059,16 @@ def draw_panel(p, x, y, w, h, large):
     d.text((4 + 5, 6), num, font=nf, fill=(255, 255, 255))
     draw_status_pill(d, p[7], w - font(SANS_B, 10).getlength(p[7]) - 16, 5)
     # region + topic
-    ty = band_h + (6 if large else 5)
+    ty = band_h + 5
     rf = font(SANS_B, 11 if large else 10)
     d.text((6, ty), p[1] + " - " + p[2], font=rf, fill=REGION_COLORS[p[1]])
-    ty += 15 if large else 13
+    ty += 14 if large else 13
     pf = font(SANS_B, 11 if large else 10)
     # country flag chip before the place label
     fw, fh = (18, 12) if large else (14, 10)
     draw_flag(d, PANEL_FLAGS[p[0] - 1], 6, ty + 1, fw, fh)
     d.text((6 + fw + (4 if large else 3), ty), p[3], font=pf, fill=INK)
-    ty += 15 if large else 13
+    ty += 14 if large else 13
     # headline
     hf_size = 17 if large else 12
     hf = font(SERIF_B, hf_size)
@@ -1059,17 +1078,27 @@ def draw_panel(p, x, y, w, h, large):
     lines = fit_lines(p[4], hf, w - 12, 2)
     for ln in lines:
         d.text((6, ty), ln, font=hf, fill=INK)
-        ty += hf_size + 3
+        ty += hf_size + 2
     # deck
     df = font(SANS, 11 if large else 10)
     max_deck = 3 if large else 2
     dlines = fit_lines(p[5], df, w - 12, max_deck)
     for ln in dlines:
         d.text((6, ty), ln, font=df, fill=(50, 48, 44))
-        ty += 14 if large else 13
-    # source at bottom
+        ty += 13
+    # WHY IT MATTERS (heroes only; added 27 Nov revision)
+    if large and p[0] in WHY:
+        wf = font(SANS_B, 9)
+        wt = font(SANS, 9)
+        d.text((6, ty), "WHY IT MATTERS ", font=wf, fill=GOLD)
+        d.text((6 + wf.getlength("WHY IT MATTERS "), ty), WHY[p[0]], font=wt, fill=INK)
+        ty += 12
+    # source at bottom, dated (added 27 Nov revision)
     sf = font(SANS, 9 if large else 8)
-    d.text((6, h - 14), p[6], font=sf, fill=GREY)
+    src = p[6] + ", 26 Nov"
+    if sf.getlength(src) > w - 12:
+        src = p[6].split(" - ")[0] + ", 26 Nov"
+    d.text((6, h - 14), src, font=sf, fill=GREY)
     # border: 2px, same weight and colour on every panel on the page
     d.rectangle([0, 0, w - 1, h - 1], outline=BORDER, width=2)
     return img
@@ -1203,7 +1232,8 @@ def build():
     d.text((M, 22), title, font=mf, fill=INK)
     # red sub-headline strip
     rf = font(SERIF, 16)
-    sub = "EU summit fails to agree on budget and Ukraine loan  -  Houthi fire widens to Riyadh and Jizan  -  China, EU and others push back on US tariffs"
+    # top 3 strip, numbers = the panels' own numbers (added 27 Nov revision)
+    sub = "1 EU summit fails to agree on budget and Ukraine loan  -  2 Houthi fire widens to Riyadh and Jizan  -  4 China, EU and others push back on US tariffs"
     while rf.getlength(sub) > CW:
         rf = font(SERIF, rf.size - 1)
     d.text((M, 82), sub, font=rf, fill=RED)
@@ -1313,7 +1343,7 @@ def build():
     d.rectangle([M, ay, M + aw, ay + ah], fill=PANEL_BG, outline=BORDER, width=2)
     hf = font(SANS_B, 13)
     d.text((M + 8, ay + 6), "ALSO TODAY", font=hf, fill=INK)
-    sub2 = "- 22 more stories from Thursday 26 November"
+    sub2 = "- 22 more stories from Thursday 26 November  ·  codes C/O/R/CL, see HOW SURE below"
     d.text((M + 8 + hf.getlength("ALSO TODAY") + 6, ay + 8), sub2, font=font(SANS, 11), fill=GREY)
     # two columns of 12/11; numbers coloured by each item's region
     itf = font(SANS, 10)
@@ -1327,18 +1357,23 @@ def build():
             if idx >= len(ALSO):
                 break
             num, text, src = ALSO[idx]
+            code = ALSO_STATUS[idx]
+            cbf = font(SANS_B, 9)
+            code_w = cbf.getlength(" " + code)
             yy = ay + 21 + ri * 11
             d.text((cx, yy), str(num), font=btf, fill=REGION_COLORS[ALSO_REGIONS[idx]])
             nw = btf.getlength(str(num)) + 4
             # shorten text to fit; the second column runs 8px further
-            # right, to the panel edge
+            # right, to the panel edge; the status code width counts too
             sfont = stf
             room = col_w2 - nw - 4 + (8 if ci == 1 else 0)
             t = text
-            while itf.getlength(t) + sfont.getlength(" - " + src) > room and len(t) > 10:
+            while itf.getlength(t) + sfont.getlength(" - " + src) + code_w > room and len(t) > 10:
                 t = t.rsplit(" ", 1)[0]
             d.text((cx + nw, yy), t, font=itf, fill=INK)
             d.text((cx + nw + itf.getlength(t), yy), " - " + src, font=sfont, fill=GREY)
+            d.text((cx + nw + itf.getlength(t) + sfont.getlength(" - " + src), yy),
+                   " " + code, font=cbf, fill=STATUS_COLORS[CODE_STATUS[code]])
     img.paste(draw_map_panel(M + aw + 6, ay, mw, ah), (M + aw + 6, ay))
     # date check footer
     fy = 936
